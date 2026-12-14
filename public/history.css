@@ -1,0 +1,242 @@
+
+#history-content {
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+}
+
+.history-month {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.history-month-title {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 600;
+}
+
+.history-summary {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 8px;
+}
+
+.history-stat {
+    padding: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+
+.history-label {
+    margin: 0 0 8px;
+    color: var(--text-muted);
+    font-size: 13px;
+}
+
+.history-stat-value {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 600;
+}
+
+.history-count-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 0;
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+
+.history-card {
+    padding: 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+
+.history-card-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+}
+
+.history-card-heading h3 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+}
+
+.history-details {
+    margin: 4px 0;
+    font-size: 14px;
+    color: var(--text-secondary);
+}
+
+.history-notes {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+}
+
+.history-note-text {
+    margin: 0 0 12px;
+    color: var(--text);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-height: 1.6;
+}
+
+.history-no-notes {
+    margin: 0 0 12px;
+    color: var(--text-muted);
+    font-style: italic;
+}
+
+.history-textarea {
+    width: 100%;
+    min-height: 100px;
+    padding: 12px;
+    box-sizing: border-box;
+    resize: vertical;
+    font: inherit;
+    color: var(--text);
+    background: var(--background);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius);
+}
+
+.history-textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+.history-counter {
+    margin: 6px 0 12px;
+    text-align: right;
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.history-note-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.history-delete-button {
+    display: block;
+    margin: 12px 0 0 auto;
+    padding: 8px 12px;
+    color: #fca5a5;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.history-delete-button:hover {
+    background: rgba(239, 68, 68, 0.1);
+    border-color: rgba(239, 68, 68, 0.3);
+}
+
+.history-error {
+    color: #fca5a5;
+    font-size: 14px;
+}
+
+.history-error:empty {
+    display: none;
+}
+
+#history-content button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+@media (max-width: 900px) {
+    .history-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 500px) {
+    .history-summary {
+        grid-template-columns: 1fr;
+    }
+
+    .history-card {
+        padding: 14px;
+    }
+
+    .history-card-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+.history-month-filter,
+.history-pending {
+    padding: 12px 16px;
+    color: var(--text);
+    font: inherit;
+    background: var(--surface);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius);
+}
+
+.history-month-filter {
+    align-self: flex-start;
+    min-width: 180px;
+    font-size: 14px;
+}
+
+.history-pending summary {
+    padding: 4px 0;
+    color: var(--accent-light);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.history-pending-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    border-top: 1px solid var(--border-light);
+    margin-top: 14px;
+    padding-top: 14px;
+}
+
+.history-pending-row button {
+    white-space: nowrap;
+}
+
+.history-pending summary:focus-visible,
+.history-month-filter:focus-visible {
+    outline: 2px solid var(--accent-light);
+    outline-offset: 3px;
+}
+
+.history-count-row span:last-child,
+.history-stat-value {
+    font-variant-numeric: tabular-nums;
+    color: var(--accent-light);
+}
+
+.history-count-row,
+.history-card-heading,
+.history-pending-row {
+    overflow-wrap: anywhere;
+}
+
+.history-stat {
+    background: linear-gradient(145deg, var(--surface-hover), var(--surface));
+}

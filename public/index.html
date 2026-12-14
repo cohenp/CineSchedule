@@ -1,0 +1,270 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>CineSchedule</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet"
+    />
+
+    <link rel="stylesheet" href="/style.css" />
+	<link rel="stylesheet" href="/generate.css" />
+	<link rel="stylesheet" href="/history.css" />
+    <script src="/app.js" defer></script>
+    <link rel="stylesheet" href="/calendar.css" />
+</head>
+
+<body>
+	<header class="site-header">
+    <h1>CineSchedule</h1>
+
+    <nav class="main-nav" aria-label="Main navigation">
+        <button id="nav-discover" class="nav-button active" type="button">
+            Discover
+        </button>
+
+        <button id="nav-schedule" class="nav-button" type="button">
+            Schedule
+        </button>
+
+        <button id="nav-watchlist" class="nav-button" type="button">
+            Watchlist
+        </button>
+
+        <button id="nav-history" class="nav-button" type="button">
+            History
+        </button>
+    </nav>
+</header>
+
+    <main>
+        <!-- DISCOVER -->
+        <section id="discover" class="page">
+            <div class="page-heading">
+                <h2>Discover screenings.</h2>
+                <p>Find something worth seeing on the big screen.</p>
+            </div>
+
+            <input
+                id="film-search"
+                type="search"
+                placeholder="Search films..."
+                aria-label="Search films"
+            />
+
+            <p id="message" class="page-message" role="status"></p>
+
+			<details class="filters-disclosure">
+				<summary>Filter Screenings</summary>
+				<div id="discover-filters"></div>
+			</details>
+
+			<p id="discover-filter-message" role="status"></p>
+
+            <div id="film-grid"></div>
+        </section>
+
+		<section id="watchlist-page" class="page" hidden>
+			<div class="page-heading">
+				<h2>My Watchlist</h2>
+				<p>Films you want to catch on the big screen.</p>
+			</div>
+
+			<p id="watchlist-empty" class="empty-message" hidden>
+				Your watchlist is empty. Explore Discover to find some films!
+			</p>
+
+			<div id="watchlist-grid"></div>
+		</section>
+
+        <!-- FILM DETAILS -->
+        <section id="film-details" class="page" hidden>
+            <button id="back-to-discover" class="back-button" type="button">
+                ← Back to Discover
+            </button>
+
+            <p id="film-message" class="page-message" role="status"></p>
+
+
+
+			<details class="filters-disclosure">
+				<summary>Filter Showtimes</summary>
+				<div id="film-filters"></div>
+			</details>
+
+			<p id="film-filter-message" role="status"></p>
+            <div id="film-info"></div>
+        </section>
+
+        <!-- SCHEDULE -->
+        <section id="schedule-page" class="page" hidden>
+            <button
+                id="back-from-schedule"
+                class="back-button"
+                type="button"
+            >
+                ← Back to Discover
+            </button>
+
+            <div class="schedule-header">
+                <div>
+                    <h2>My Schedule</h2>
+                    <p class="schedule-subtitle">
+                        All showtimes are in Vancouver time.
+                    </p>
+                </div>
+
+                <button id="next-booking" class="secondary-button" type="button" hidden>Next booking</button>
+                <span id="schedule-status" class="schedule-status">
+                    Saved
+                </span>
+            </div>
+
+
+
+
+            <div class="schedule-toolbar">
+                <div class="week-navigation">
+                    <button
+                        id="previous-week"
+                        class="week-button"
+                        type="button"
+                        aria-label="Previous week"
+                    >
+                        ←
+                    </button>
+
+                    <span id="current-week">This Week</span>
+
+                    <button
+                        id="next-week"
+                        class="week-button"
+                        type="button"
+                        aria-label="Next week"
+                    >
+                        →
+                    </button>
+
+					<button id="add-from-schedule" class="primary-button" type="button">
+						+ Add Screening
+					</button>
+					<button id="open-generate-schedule" class="secondary-button" type="button">
+						Generate Schedule
+					</button>
+                </div>
+
+				<section id="add-screening-panel" class="add-screening-panel" hidden>
+					<h3>Add a Screening</h3>
+
+					<input
+						aria-label="Search screenings by film" id="schedule-film-search"
+						type="search"
+						placeholder="Search films..."
+					/>
+
+					<div id="schedule-filters"></div>
+
+					<p id="schedule-filter-message" role="status"></p>
+
+					<div id="schedule-selection" class="schedule-selection" hidden>
+						<span id="schedule-selected-label"></span>
+
+						<button
+							id="confirm-add-screening"
+							class="primary-button"
+							type="button"
+						>
+							+ Add Screening to Schedule
+						</button>
+					</div>
+
+					<div id="schedule-screening-options"></div>
+				</section>
+
+                <div class="schedule-actions">
+                    <button
+                        id="discard-schedule"
+                        class="secondary-button"
+                        type="button"
+                    >
+                        Discard Changes
+                    </button>
+
+                    <button
+                        id="save-schedule"
+                        class="primary-button"
+                        type="button"
+                    >
+                        Save Changes
+                    </button>
+
+					<button
+                        id="clear-schedule"
+                        class="primary-button"
+                        type="button"
+                    >
+                        Clear Schedule
+                    </button>
+                </div>
+            </div>
+			<section id="generate-schedule-panel" hidden></section>
+
+            <p id="schedule-message" class="page-message" role="status"></p>
+
+            <section id="selected-screening" class="selected-screening" hidden>
+				<div class="selected-screening-header">
+					<h3 id="selected-screening-title"></h3>
+					<button aria-label="Close screening" id="close-selected-screening" type="button">✕</button>
+				</div>
+
+				<p id="selected-screening-info"></p>
+
+				<button id="remove-screening" type="button">
+					Remove from Schedule
+				</button>
+
+				<button id="switch-showtime" type="button">
+					Switch Showtime
+				</button>
+
+				<button id="selected-buy" class="primary-button" type="button">Mark Tickets Bought</button>
+                <button id="selected-attend" class="primary-button" type="button">Mark Attended</button>
+                <p id="selected-error" role="alert"></p>
+                <div id="showtime-options" hidden></div>
+			</section>
+            <div class="calendar-scroll">
+                <div id="schedule-calendar"></div>
+            </div>
+
+
+
+            <div class="schedule-legend">
+                <span>
+                    <span class="legend-dot saved-dot"></span>
+                    Saved screening
+                </span>
+
+                <span>
+                    <span class="legend-dot draft-dot"></span>
+                    Unsaved addition
+                </span>
+            </div>
+        </section>
+		<section id="history-page" class="page" hidden>
+			<div class="page-heading">
+				<h2>History</h2>
+				<p>Revisit your past cinema trips.</p>
+			</div>
+
+			<div id="history-content"></div>
+		</section>
+    </main>
+</body>
+</html>
