@@ -1,16 +1,26 @@
-﻿import type { FilmData, ScreeningData, TripData } from "../client/api";
+import type { FilmData, ScreeningData, TripData } from "../client/api";
+import { conflictingScreening } from "../screeningTime";
 import { groupScreeningsByDate, sortScreenings } from "../view/films";
 import { posterCover } from "./FilmGrid";
 
 type ScreeningAction = (id: number, error: HTMLElement) => void;
-type Booking = { draft: boolean; saved: boolean; bought: boolean };
+type Booking = { draft: boolean; saved: boolean; bought: boolean; conflict?: ScreeningData };
+
+function clock(minutes: number): string {
+	return (
+		new Date(2000, 0, 1, 0, minutes).toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" }) +
+		(minutes >= 1440 ? " (+1 day)" : "")
+	);
+}
 
 export class FilmDetails {
 	public constructor(
 		private readonly details: HTMLElement,
+		private readonly showtimes: HTMLElement,
 		private readonly onInterestedClick: (film: FilmData) => void,
 		private readonly onAddScreening: ScreeningAction,
 		private readonly onBought: ScreeningAction,
+		private readonly openTheatre: (id: number) => void,
 	) {}
 
 	public show(
@@ -21,17 +31,38 @@ export class FilmDetails {
 		draftScreeningIDs: number[] = [],
 		savedScreeningIDs: number[] = [],
 		trips: TripData[] = [],
+		draftRows: ScreeningData[] = [],
+		home?: number,
 	): void {
 		const layout = this.element("div", "film-details-layout");
 		layout.append(
 			posterCover(this.details.ownerDocument, film, posterURL, "details-poster"),
 			this.information(film, isInterested),
 		);
-		const section = this.element("section", "screenings-section");
-		section.append(this.element("h2", "", "Screenings"));
+		const section = this.details.ownerDocument.createDocumentFragment();
+		const booking = (s: ScreeningData): Booking => ({
+			draft: draftScreeningIDs.includes(s.id),
+			saved: savedScreeningIDs.includes(s.id),
+			bought: trips.some((t) => t.screeningId === s.id && t.status === "bought"),
+			conflict: conflictingScreening(s, draftRows),
+		});
+		const preferred = screenings.filter((s) => s.theatre.id === home);
+		const others = screenings.filter((s) => s.theatre.id !== home);
+		if (preferred.length) this.list(section, "Home · " + preferred[0].theatre.name, preferred, booking);
+		if (others.length) this.list(section, preferred.length ? "Other theatres" : "", others, booking);
+		this.details.replaceChildren(layout);
+		this.showtimes.replaceChildren(section);
+	}
 
-		for (const [date, daily] of groupScreeningsByDate(sortScreenings(screenings))) {
-			const [year, month, day] = date.split("-").map(Number);
+	private list(
+		section: DocumentFragment,
+		label: string,
+		rows: ScreeningData[],
+		booking: (s: ScreeningData) => Booking,
+	): void {
+		if (label) section.append(this.element("h2", "", label));
+		for (const daily of groupScreeningsByDate(sortScreenings(rows)).values()) {
+			const { year, month, day } = daily[0].screeningDate;
 			const heading = new Date(year, month - 1, day).toLocaleDateString("en-CA", {
 				month: "long",
 				day: "numeric",
@@ -39,14 +70,8 @@ export class FilmDetails {
 				year: "numeric",
 			});
 			section.append(this.element("h3", "", heading));
-			for (const screening of daily) {
-				const draft = draftScreeningIDs.includes(screening.id);
-				const saved = savedScreeningIDs.includes(screening.id);
-				const bought = trips.some((t) => t.screeningId === screening.id && t.status === "bought");
-				section.append(this.tile(screening, { draft, saved, bought }));
-			}
+			for (const row of daily) section.append(this.tile(row, booking(row)));
 		}
-		this.details.replaceChildren(layout, section);
 	}
 
 	private information(film: FilmData, interested: boolean): HTMLElement {
@@ -75,25 +100,30 @@ export class FilmDetails {
 
 	private tile(screening: ScreeningData, booking: Booking): HTMLElement {
 		const tile = this.element("div", "screening-tile");
-		const time = new Date(2000, 0, 1, 0, screening.time).toLocaleTimeString("en-CA", {
-			hour: "numeric",
-			minute: "2-digit",
-		});
-		const ticket = this.element("a", "", "Tickets");
-		ticket.href = screening.ticketURL;
-		ticket.target = "_blank";
-		ticket.rel = "noopener noreferrer";
+		const time = this.element("h3", "showtime-clock", clock(screening.time));
+		time.append(this.element("small", "", "Ends " + clock(screening.time + screening.film.runtime)));
+		const venue = this.element("button", "venue-link", screening.theatre.name);
+		venue.type = "button";
+		venue.addEventListener("click", () => this.openTheatre(screening.theatre.id));
 		tile.append(
-			this.element("h3", "", time),
-			this.element("p", "", screening.theatre.name),
+			time,
+			venue,
 			this.element("span", "screening-format", screening.format),
 			this.element("p", "", "$" + (screening.priceCents / 100).toFixed(2)),
 			this.status(booking),
-			ticket,
 		);
+		if (!screening.ticketURL.startsWith("https://example.com/")) {
+			const ticket = this.element("a", "", "Tickets");
+			ticket.href = screening.ticketURL;
+			ticket.target = "_blank";
+			ticket.rel = "noopener noreferrer";
+			tile.append(ticket);
+		}
 		const error = this.element("p", "screening-error");
 		error.setAttribute("role", "alert");
-		if (!booking.bought && (!booking.draft || booking.saved)) {
+		if (booking.conflict) {
+			error.textContent = "Overlaps with " + booking.conflict.film.title + " in your schedule.";
+		} else if (!booking.bought && (!booking.draft || booking.saved)) {
 			const button = booking.draft
 				? this.element("button", "screening-action-button", "Mark Tickets Bought")
 				: this.element("button", "add-screening-button", "+ Add to Schedule");

@@ -1,11 +1,14 @@
 import { vancouverNow } from "../cinemaTime";
 import type { ScreeningData } from "../client/api";
+import { conflictingScreening } from "../screeningTime";
 import { getUniqueFilms, isFinished, isUpcomingScreening } from "../view/films";
 import { type ScreeningFilters, validateFilters } from "../view/screeningFilters";
+import { downloadCalendar } from "./calendarExport";
 import { GenerateSchedulePanel } from "./generateFilmSchedule";
 import type { Planner } from "./planner";
 import { ScheduleCalander } from "./ScheduleCalander";
 import { ScreeningFilterPanel } from "./screeningFilterPanel";
+import { WeekDrag } from "./weekDrag";
 
 function monday(date: Date): Date {
 	const start = new Date(date);
@@ -28,6 +31,7 @@ function description(s: ScreeningData): string {
 
 export class SchedulePage {
 	private week = monday(vancouverNow());
+	private readonly drag: WeekDrag;
 	private readonly calendar: ScheduleCalander;
 	private readonly generator: GenerateSchedulePanel;
 	private selected?: ScreeningData;
@@ -39,6 +43,7 @@ export class SchedulePage {
 		private readonly plan: Planner,
 		private readonly open: () => void,
 	) {
+		this.drag = new WeekDrag(plan, () => this.show());
 		this.calendar = new ScheduleCalander(plan.el("schedule-calendar"), (s) => this.select(s));
 		this.generator = new GenerateSchedulePanel(
 			plan.el("generate-schedule-panel"),
@@ -64,8 +69,24 @@ export class SchedulePage {
 			this.show();
 			if (plan.draft.length) this.message("Screenings with purchased tickets were kept.");
 		});
+		plan.click("export-calendar", () => this.exportCalendar());
 		this.bindSelection();
 		this.bindPanels();
+	}
+
+	private exportCalendar(): void {
+		const p = this.plan;
+		const saved = p.upcoming.filter((s) => p.saved.includes(s.id));
+		if (p.changed) return this.message("Save or discard your draft before exporting.");
+		if (!saved.length) return this.message("No upcoming saved screenings to export.");
+		downloadCalendar(p.document, saved);
+		this.message(
+			"Exported " +
+				saved.length +
+				" upcoming " +
+				(saved.length === 1 ? "screening" : "screenings") +
+				" to CineSchedule.ics.",
+		);
 	}
 
 	private bindPanels(): void {
@@ -129,6 +150,7 @@ export class SchedulePage {
 	}
 
 	public close(): void {
+		this.drag.cancel();
 		this.request++;
 		this.selected = undefined;
 		this.addition = undefined;
@@ -168,6 +190,7 @@ export class SchedulePage {
 		const next = this.next();
 		const jump = p.el("next-booking");
 		jump.hidden = !next;
+		p.el("export-calendar").hidden = !next || p.changed;
 		if (next) {
 			const d = next.screeningDate;
 			jump.textContent = "Next booking · " + format(new Date(d.year, d.month - 1, d.day)) + " →";
@@ -177,7 +200,7 @@ export class SchedulePage {
 		status.textContent = p.changed ? "● Unsaved Changes" : "✓ Saved";
 		status.classList.toggle("unsaved", p.changed);
 		for (const key of ["save-schedule", "discard-schedule"]) p.el<HTMLButtonElement>(key).disabled = !p.changed;
-		this.calendar.show(draft, p.saved, this.week, p.bought, focus);
+		this.calendar.show(draft, p.saved, this.week, p.bought, focus, this.drag.alternatives(this.week));
 	}
 
 	private async save(): Promise<void> {
@@ -215,6 +238,13 @@ export class SchedulePage {
 		return button;
 	}
 
+	private flagConflict(button: HTMLButtonElement, s: ScreeningData, draft: ScreeningData[]): void {
+		const conflict = conflictingScreening(s, draft);
+		if (!conflict) return;
+		button.disabled = true;
+		button.textContent += " · Overlaps with " + conflict.film.title;
+	}
+
 	private alternatives(): void {
 		const p = this.plan;
 		const current = this.selected;
@@ -224,6 +254,11 @@ export class SchedulePage {
 		options.replaceChildren();
 		for (const s of p.upcoming.filter((item) => item.film.id === current.film.id && !p.draft.includes(item.id))) {
 			const button = this.option(description(s));
+			this.flagConflict(
+				button,
+				s,
+				p.draftScreenings.filter((row) => row.id !== current.id),
+			);
 			button.addEventListener("click", async () => {
 				const ids = p.draft.map((id) => (id === current.id ? s.id : id));
 				if (await p.preview(ids, p.el("selected-error"))) this.show(s.id);
@@ -265,8 +300,10 @@ export class SchedulePage {
 			(s) => isUpcomingScreening(s) && !p.draft.includes(s.id) && s.film.title.toLowerCase().includes(query),
 		);
 		message.textContent = matches.length ? matches.length + " matching screenings" : "No matching screenings found.";
-		for (const s of matches) {
+		const draft = p.draftScreenings;
+		for (const s of p.homeFirst(matches)) {
 			const button = this.option(s.film.title + " — " + description(s));
+			this.flagConflict(button, s, draft);
 			button.addEventListener("click", () => {
 				this.addition = s;
 				p.el("schedule-selected-label").textContent = button.textContent;

@@ -1,4 +1,4 @@
-import type { ScreeningData, TripData } from "../client/api";
+import type { ScreeningData, TheatreAction, TheatrePreferences, TripData } from "../client/api";
 import type { CinemaApi } from "../client/cinemaApi";
 import { isUpcomingScreening, sortScreenings } from "../view/films";
 
@@ -10,6 +10,7 @@ export function requireElement<T extends Element>(document: Document, selector: 
 
 /** Shared session for the dashboard, schedule and history. Draft arrays are replaced on every edit. */
 export class Planner {
+	public preferences: TheatrePreferences = { favourites: [] };
 	public screenings: ScreeningData[] = [];
 	public interested: number[] = [];
 	public draft: number[] = [];
@@ -30,21 +31,40 @@ export class Planner {
 	}
 
 	public async load(): Promise<string | undefined> {
-		const [all, schedule, interested, trips] = await Promise.all([
+		const [all, schedule, interested, trips, preferences] = await Promise.all([
 			this.api.screenings(),
 			this.api.schedule(),
 			this.api.interestedFilms(),
 			this.api.trips(),
+			this.api.theatrePreferences(),
 		]);
 		if (!all.ok) return all.error;
 		if (!schedule.ok) return schedule.error;
 		if (!interested.ok) return interested.error;
 		if (!trips.ok) return trips.error;
+		if (!preferences.ok) return preferences.error;
+		this.preferences = preferences.value;
 		this.screenings = sortScreenings(all.value);
 		this.saved = schedule.value.map((s) => s.id);
 		this.draft = [...this.saved];
 		this.interested = interested.value.map((f) => f.id);
 		this.trips = trips.value;
+	}
+
+	public async changeTheatre(id: number, action: TheatreAction): Promise<string | undefined> {
+		const result = await this.duringEdit(this.api.changeTheatre(id, action));
+		if (!result.ok) return result.error;
+		this.preferences = result.value;
+	}
+
+	public homeFirst(rows: ScreeningData[]): ScreeningData[] {
+		const home = this.preferences.home;
+		if (home === undefined) return rows;
+		return [...rows.filter((s) => s.theatre.id === home), ...rows.filter((s) => s.theatre.id !== home)];
+	}
+
+	public get draftScreenings(): ScreeningData[] {
+		return this.screenings.filter((s) => this.draft.includes(s.id));
 	}
 
 	public get bought(): number[] {

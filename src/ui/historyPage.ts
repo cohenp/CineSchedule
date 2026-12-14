@@ -18,6 +18,7 @@ export class HistoryPage {
 		private readonly onTripDeleted: (screeningId: number) => void,
 		private readonly getPending: () => ScreeningData[] = () => [],
 		private readonly attend?: (id: number, error: HTMLElement) => Promise<void>,
+		private readonly openTheatre?: (id: number) => void,
 	) {
 		this.document = page.ownerDocument;
 	}
@@ -190,11 +191,13 @@ export class HistoryPage {
 
 		const details = this.createElement("p", "history-details", this.formatDate(screening));
 
-		const metadata = this.createElement(
-			"p",
-			"history-details",
-			`${screening.theatre.name} · ${screening.format} · ${this.formatPrice(screening.priceCents)}`,
-		);
+		const metadata = this.createElement("p", "history-details");
+		if (this.openTheatre) {
+			const venue = this.createButton(screening.theatre.name, "venue-link");
+			venue.addEventListener("click", () => this.openTheatre?.(screening.theatre.id));
+			metadata.append(venue);
+		} else metadata.append(screening.theatre.name);
+		metadata.append(" · " + screening.format + " · " + this.formatPrice(screening.priceCents));
 
 		const notesArea = this.createElement("div", "history-notes");
 

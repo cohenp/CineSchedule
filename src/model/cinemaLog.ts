@@ -6,6 +6,9 @@ import { ScreeningCollection } from "./screeningCollection";
 import { Trip, TripStatus } from "./trip";
 import { TripCollection } from "./tripCollection";
 
+export type TheatrePreferences = { favourites: number[]; home?: number };
+export type TheatreAction = "favourite" | "unfavourite" | "home" | "clearHome";
+
 export type MonthlySummary = {
 	year: number;
 	month: number;
@@ -20,17 +23,48 @@ export class CinemaLog {
 	private trips: TripCollection;
 	private collection: ScreeningCollection;
 	private interestedFilms: InterestedFilms;
+	private readonly favourites: Set<number>;
+	private home?: number;
 
 	public constructor(
 		schedule: Schedule,
 		trips: TripCollection,
 		collection: ScreeningCollection,
 		interestedFilms: InterestedFilms,
+		preferences: TheatrePreferences = { favourites: [] },
 	) {
 		this.schedule = schedule;
 		this.trips = trips;
 		this.collection = collection;
 		this.interestedFilms = interestedFilms;
+		this.favourites = new Set(preferences.favourites);
+		this.home = preferences.home;
+	}
+
+	public getTheatrePreferences(): TheatrePreferences {
+		const favourites = [...this.favourites];
+		return this.home === undefined ? { favourites } : { favourites, home: this.home };
+	}
+
+	public changeTheatrePreference(id: number, action: TheatreAction): void {
+		if (!this.collection.getScreenings().some((s) => s.getTheatre().getId() === id)) {
+			throw new Error("Theatre not found.");
+		}
+		switch (action) {
+			case "favourite":
+				if (this.favourites.has(id)) throw new Error("You have already favourited this theatre.");
+				this.favourites.add(id);
+				break;
+			case "unfavourite":
+				if (!this.favourites.delete(id)) throw new Error("This theatre is not in your favourites.");
+				break;
+			case "home":
+				this.home = id;
+				break;
+			case "clearHome":
+				if (this.home !== id) throw new Error("This is not your current home theatre.");
+				this.home = undefined;
+		}
 	}
 
 	public getSchedule(): Schedule {
@@ -284,6 +318,7 @@ export class CinemaLog {
 			new TripCollection(copiedTrips),
 			this.collection,
 			new InterestedFilms(this.interestedFilms.getFilmIDs()),
+			this.getTheatrePreferences(),
 		);
 	}
 }

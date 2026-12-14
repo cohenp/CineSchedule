@@ -2,6 +2,7 @@ import type { Result } from "../result";
 import type { ScreeningFilters } from "../view/screeningFilters";
 import {
 	addInterestedFilm,
+	changeTheatre,
 	deleteHistory,
 	FetchLike,
 	FilmData,
@@ -14,6 +15,7 @@ import {
 	getPoster,
 	getSchedule,
 	getScreenings,
+	getTheatrePreferences,
 	getTrips,
 	MonthlySummaryData,
 	markAttended,
@@ -22,11 +24,15 @@ import {
 	removeInterestedFilm,
 	ScreeningData,
 	saveSchedule,
+	TheatreAction,
+	TheatrePreferences,
 	TripData,
 	updateTripNotes,
 } from "./api";
 
 export interface CinemaApi {
+	theatrePreferences(): Promise<Result<TheatrePreferences, string>>;
+	changeTheatre(id: number, action: TheatreAction): Promise<Result<TheatrePreferences, string>>;
 	screenings(): Promise<Result<ScreeningData[], string>>;
 	poster(filmId: number): Promise<Result<string | undefined, string>>;
 	interestedFilms(): Promise<Result<FilmData[], string>>;
@@ -48,6 +54,14 @@ export interface CinemaApi {
 
 export class HttpCinemaApi implements CinemaApi {
 	public constructor(private readonly fetchLike: FetchLike) {}
+
+	public theatrePreferences(): Promise<Result<TheatrePreferences, string>> {
+		return getTheatrePreferences(this.fetchLike);
+	}
+
+	public changeTheatre(id: number, action: TheatreAction): Promise<Result<TheatrePreferences, string>> {
+		return changeTheatre(this.fetchLike, id, action);
+	}
 
 	public screenings(): Promise<Result<ScreeningData[], string>> {
 		return getScreenings(this.fetchLike);

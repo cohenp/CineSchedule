@@ -1,6 +1,6 @@
 ﻿import { vancouverNow } from "../cinemaTime";
 import type { ScreeningData } from "../client/api";
-import { sortScreenings } from "../view/films";
+import { isUpcomingScreening, sortScreenings } from "../view/films";
 
 const VIEWS = ["Day", "Week", "Month", "Range"] as const;
 type View = (typeof VIEWS)[number];
@@ -39,6 +39,7 @@ export class ScheduleCalander {
 	private week: string[] = [];
 	private filters = { date: "", month: "", from: "", to: "" };
 	private screenings: ScreeningData[] = [];
+	private alternatives: ScreeningData[] = [];
 	private saved = new Set<number>();
 	private bought = new Set<number>();
 
@@ -53,11 +54,14 @@ export class ScheduleCalander {
 		weekStart: Date,
 		boughtIDs: number[] = [],
 		focusDate?: Date,
+		alternatives: ScreeningData[] = [],
 	): void {
+		const previousScroll = this.calendar.querySelector(".calendar-week-scroll")?.scrollLeft ?? 0;
 		this.screenings = sortScreenings(screenings);
 		this.saved = new Set(savedIDs);
 		this.bought = new Set(boughtIDs);
 		const week = weekDates(weekStart);
+		this.alternatives = alternatives.filter((s) => week.includes(screeningKey(s)));
 		if (focusDate || this.week[0] !== week[0]) {
 			this.view = "Week";
 			this.week = week;
@@ -66,6 +70,14 @@ export class ScheduleCalander {
 			this.filters = { date, month: date.slice(0, 7), from: week[0], to: week[6] };
 		}
 		this.render();
+		const scroll = this.calendar.querySelector<HTMLElement>(".calendar-week-scroll");
+		if (!scroll) return;
+		const track = focusDate && scroll.querySelector<HTMLElement>(`[data-date="${localKey(focusDate)}"]`);
+		if (track) {
+			scroll.scrollLeft = track.getBoundingClientRect().left - scroll.getBoundingClientRect().left - 80;
+		} else {
+			scroll.scrollLeft = previousScroll;
+		}
 	}
 
 	private element<K extends keyof HTMLElementTagNameMap>(
@@ -152,6 +164,7 @@ export class ScheduleCalander {
 			message.textContent = this.screenings.length
 				? "No screenings in this period."
 				: "Your schedule is empty. Add a screening or generate a schedule to get started.";
+			if (this.view === "Week") results.append(this.grid(matches));
 			return;
 		}
 		const total = matches.reduce((sum, s) => sum + s.film.runtime, 0);
@@ -161,11 +174,13 @@ export class ScheduleCalander {
 	}
 
 	private grid(matches: ScreeningData[]): HTMLElement {
-		// A compact agenda keeps even short films legible without overlapping cards.
-		const timeline = this.view === "Week" && matches.every((s) => s.film.runtime >= 90);
+		const timeline = this.view === "Week";
 		const grid = this.element("div", timeline ? "calendar-week" : "calendar-agenda");
-		const firstHour = Math.max(0, Math.floor(Math.min(...matches.map((s) => s.time)) / 60) - 1);
-		const lastHour = Math.ceil(Math.max(...matches.map((s) => s.time + s.film.runtime)) / 60);
+		const slots = timeline ? [...matches, ...this.alternatives] : matches;
+		const earliest = slots.length ? Math.min(...slots.map((s) => s.time)) : 660;
+		const latest = slots.length ? Math.max(...slots.map((s) => s.time + s.film.runtime)) : 1380;
+		const firstHour = Math.max(0, Math.floor(earliest / 60) - 1);
+		const lastHour = Math.ceil(latest / 60);
 		if (timeline) grid.append(this.axis(firstHour, lastHour));
 		const dates = timeline ? this.week : new Set(matches.map(screeningKey));
 		for (const date of dates) {
@@ -178,7 +193,13 @@ export class ScheduleCalander {
 				),
 			);
 		}
-		return grid;
+		if (!timeline) return grid;
+		const scroll = this.element("div", "calendar-week-scroll");
+		scroll.tabIndex = 0;
+		scroll.setAttribute("role", "region");
+		scroll.setAttribute("aria-label", "Weekly showtimes");
+		scroll.append(grid);
+		return scroll;
 	}
 
 	private axis(first: number, last: number): HTMLElement {
@@ -205,6 +226,8 @@ export class ScheduleCalander {
 		const heading = this.element("h3", "calendar-heading", title);
 		if (date === localKey(vancouverNow())) heading.setAttribute("aria-current", "date");
 		const track = this.element("div", "calendar-day-track");
+		if (this.view === "Week") track.dataset.date = date;
+		track.style.setProperty("--first-hour", String(first));
 		track.style.setProperty("--track-height", (last - first) * PIXELS_PER_HOUR + "px");
 		track.style.setProperty("--hour-height", PIXELS_PER_HOUR + "px");
 		for (const screening of screenings) {
@@ -220,6 +243,10 @@ export class ScheduleCalander {
 	private card(screening: ScreeningData): HTMLButtonElement {
 		const { id, time, film, theatre } = screening;
 		const button = this.element("button", "calendar-screening");
+		button.dataset.screeningId = String(id);
+		if (this.view === "Week" && !this.bought.has(id) && isUpcomingScreening(screening)) button.dataset.movable = "true";
+		if (film.runtime < 80) button.classList.add("calendar-short");
+		if (film.runtime < 40) button.classList.add("calendar-mini");
 		button.type = "button";
 		button.addEventListener("click", () => this.onScreeningClick(screening));
 		const duration = film.runtime + " min";

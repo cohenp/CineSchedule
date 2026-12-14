@@ -8,11 +8,13 @@ import { HistoryPage } from "./historyPage";
 import { Planner } from "./planner";
 import { SchedulePage } from "./schedulePage";
 import { ScreeningFilterPanel } from "./screeningFilterPanel";
+import { TheatrePage } from "./theatrePage";
 
 export { requireElement } from "./planner";
 
 const pages = {
 	discover: "discover",
+	theatres: "theatres-page",
 	schedule: "schedule-page",
 	watchlist: "watchlist-page",
 	history: "history-page",
@@ -28,7 +30,10 @@ export class Dashboard {
 	private readonly history: HistoryPage;
 	private schedule?: SchedulePage;
 	private page: Page = "discover";
-	private fromWatchlist = false;
+	private previous: "discover" | "watchlist" | "theatres" = "discover";
+	private readonly theatres: TheatrePage;
+	private favouritesOnly = false;
+	private filmVenues?: number[];
 	private posters = new Map<number, string>();
 	private current?: FilmData;
 	private matches: ScreeningData[] = [];
@@ -39,13 +44,24 @@ export class Dashboard {
 	public constructor(document: Document, api: CinemaApi) {
 		const p = new Planner(document, api);
 		this.plan = p;
+		this.theatres = new TheatrePage(
+			p.el("theatres-page"),
+			(film) => this.showFilm(film),
+			async (id, action) => {
+				const error = await p.changeTheatre(id, action);
+				if (!error) this.renderTheatres(id);
+				return error;
+			},
+		);
 		this.grid = new FilmGrid(p.el("film-grid"), (film) => this.showFilm(film));
 		this.watchlist = new FilmGrid(p.el("watchlist-grid"), (film) => this.showFilm(film));
 		this.details = new FilmDetails(
-			p.el("film-info"),
+			p.el("film-overview"),
+			p.el("film-showtimes"),
 			(film) => void this.toggleInterest(film),
 			(id, error) => void this.schedule?.add(id, error),
 			(id, error) => void this.buy(id, error),
+			(id) => this.openTheatre(id),
 		);
 		this.history = new HistoryPage(
 			p.el("history-content"),
@@ -54,6 +70,7 @@ export class Dashboard {
 			(id) => p.deleteTrip(id),
 			() => p.screenings.filter((s) => isFinished(s) && p.saved.includes(s.id) && p.draft.includes(s.id)),
 			(id, error) => p.record(id, error, "attend"),
+			(id) => this.openTheatre(id),
 		);
 	}
 
@@ -70,7 +87,7 @@ export class Dashboard {
 		}
 		message.textContent = "";
 		this.schedule = new SchedulePage(p, () => this.navigate("schedule"));
-		this.bindNavigation();
+
 		if (nav) nav.inert = false;
 		for (const scope of ["discover", "film"] as const) {
 			new ScreeningFilterPanel(
@@ -79,6 +96,7 @@ export class Dashboard {
 				p.upcoming,
 			).show();
 		}
+		this.bindNavigation();
 		this.matches = p.upcoming;
 		this.renderDiscover();
 		const queue = getUniqueFilms(p.screenings);
@@ -104,18 +122,39 @@ export class Dashboard {
 		p.click("nav-history", () => this.navigate("history"));
 		p.click("nav-discover", () => this.navigate("discover"));
 		p.click("back-from-schedule", () => this.navigate("discover"));
-		p.click("back-to-discover", () => this.navigate(this.fromWatchlist ? "watchlist" : "discover"));
+		p.click("back-to-discover", () => this.navigate(this.previous));
+		p.click("nav-theatres", () => this.navigate("theatres"));
+		p.click("find-theatres", () => this.navigate("theatres"));
+		p.click("home-theatre", () => this.openTheatre(p.preferences.home));
+		p.click("favourites-only", () => {
+			this.favouritesOnly = !this.favouritesOnly;
+			this.renderDiscover();
+		});
+		p.click("all-showtimes", () => {
+			this.filmVenues = undefined;
+			this.renderDetails();
+		});
+		p.el("film-filters")
+			.querySelector(".secondary-button")
+			?.addEventListener("click", () => {
+				this.filmVenues = undefined;
+			});
+		p.el("discover-filters")
+			.querySelector(".secondary-button")
+			?.addEventListener("click", () => {
+				this.favouritesOnly = false;
+			});
 		p.el("film-search").addEventListener("input", () => this.renderDiscover());
 	}
 
-	private navigate(page: Page): void {
+	private navigate(page: Page, theatreId?: number): void {
 		const p = this.plan;
 		if (this.page !== page) {
 			if (this.page === "schedule") this.schedule?.close();
 			p.document.documentElement.scrollTop = 0;
 		}
 		this.page = page;
-		const active = page === "film" ? (this.fromWatchlist ? "watchlist" : "discover") : page;
+		const active = page === "film" ? this.previous : page;
 		for (const [name, id] of Object.entries(pages)) {
 			p.el(id).hidden = name !== page;
 			if (name === "film") continue;
@@ -124,32 +163,67 @@ export class Dashboard {
 			if (name === active) nav.setAttribute("aria-current", "page");
 			else nav.removeAttribute("aria-current");
 		}
+		if (page === "theatres") this.renderTheatres(theatreId);
 		if (page === "history") void this.history.show(p.screenings);
 		if (page === "watchlist") this.renderWatchlist();
 		if (page === "discover") this.renderDiscover();
 	}
 
+	private openTheatre(id?: number): void {
+		this.navigate("theatres", id);
+	}
+
+	private renderTheatres(id?: number): void {
+		const p = this.plan;
+		this.theatres.show(p.screenings, p.trips, p.interested, p.preferences, id);
+	}
+
 	private renderWatchlist(): void {
 		const p = this.plan;
 		const films = getUniqueFilms(p.screenings).filter((f) => p.interested.includes(f.id));
-		this.watchlist.show(films, this.posters);
+		this.watchlist.show(films, this.posters, p.homeFirst(p.upcoming), p.preferences.home);
 		p.el("watchlist-empty").hidden = films.length > 0;
 	}
 
 	private renderDiscover(): void {
 		const p = this.plan;
-		const films = getUniqueFilms(this.matches.filter((s) => isUpcomingScreening(s)));
-		const matching = searchFilms(films, p.el<HTMLInputElement>("film-search").value);
-		this.grid.show(matching, this.posters);
+		const { favourites, home } = p.preferences;
+		const toggle = p.el("favourites-only");
+		toggle.setAttribute("aria-pressed", String(this.favouritesOnly));
+		toggle.textContent = "★ Favourite theatres (" + favourites.length + ")";
+		const link = p.el("home-theatre");
+		const venue = p.screenings.find((s) => s.theatre.id === home)?.theatre;
+		link.hidden = !venue;
+		if (venue) link.textContent = "Home first · " + venue.name;
+		const rows = p.homeFirst(
+			this.matches.filter((s) => isUpcomingScreening(s) && (!this.favouritesOnly || favourites.includes(s.theatre.id))),
+		);
+		const matching = searchFilms(getUniqueFilms(rows), p.el<HTMLInputElement>("film-search").value);
+		this.grid.show(matching, this.posters, rows, home);
+		const empty = this.favouritesOnly && !favourites.length;
+		p.el("find-theatres").hidden = !empty;
+		const count = matching.length === 1 ? "1 matching film" : matching.length + " matching films";
 		p.el("discover-filter-message").textContent =
 			this.filterErrors.discover ??
-			(matching.length ? matching.length + " matching films" : "No matching screenings found.");
+			(empty
+				? "Choose a favourite theatre to see its films here."
+				: matching.length
+					? count
+					: "No matching screenings found.");
 	}
 
 	public showFilm(film: FilmData): void {
 		const p = this.plan;
-		this.fromWatchlist = this.page === "watchlist";
-		p.el("back-to-discover").textContent = this.fromWatchlist ? "← Back to Watchlist" : "← Back to Discover";
+		this.previous = this.page === "watchlist" || this.page === "theatres" ? this.page : "discover";
+		const labels = { discover: "Discover", watchlist: "Watchlist", theatres: "Theatres" };
+		p.el("back-to-discover").textContent = "← Back to " + labels[this.previous];
+		const id = this.theatres.selectedId;
+		this.filmVenues =
+			this.previous === "theatres" && id !== undefined
+				? [id]
+				: this.previous === "discover" && this.favouritesOnly
+					? [...p.preferences.favourites]
+					: undefined;
 		p.el("film-message").textContent = "";
 		p.el("film-filters").querySelector("form")?.reset();
 		delete this.filterErrors.film;
@@ -164,18 +238,24 @@ export class Dashboard {
 		const film = this.current;
 		if (!film) return;
 		const p = this.plan;
+		const visible = this.showtimes.filter((s) => !this.filmVenues || this.filmVenues.includes(s.theatre.id));
+		p.el("all-showtimes").hidden = !this.filmVenues;
 		this.details.show(
 			film,
-			this.showtimes,
+			visible,
 			this.posters.get(film.id),
 			p.interested.includes(film.id),
 			p.draft,
 			p.saved,
 			p.trips,
+			p.draftScreenings,
+			p.preferences.home,
 		);
 		p.el("film-filter-message").textContent =
 			this.filterErrors.film ??
-			(this.showtimes.length ? this.showtimes.length + " matching showtimes" : "No matching screenings found.");
+			(visible.length
+				? visible.length + (visible.length === 1 ? " matching showtime" : " matching showtimes")
+				: "No matching screenings found.");
 	}
 
 	private async filter(scope: "discover" | "film", filters: ScreeningFilters): Promise<void> {

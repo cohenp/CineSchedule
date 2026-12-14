@@ -19,6 +19,7 @@
 	<link rel="stylesheet" href="/history.css" />
     <script src="/app.js" defer></script>
     <link rel="stylesheet" href="/calendar.css" />
+    <link rel="stylesheet" href="/theatres.css" />
 </head>
 
 <body>
@@ -29,6 +30,8 @@
         <button id="nav-discover" class="nav-button active" type="button">
             Discover
         </button>
+
+        <button id="nav-theatres" class="nav-button" type="button">Theatres</button>
 
         <button id="nav-schedule" class="nav-button" type="button">
             Schedule
@@ -45,6 +48,7 @@
 </header>
 
     <main>
+        <section id="theatres-page" class="page" hidden></section>
         <!-- DISCOVER -->
         <section id="discover" class="page">
             <div class="page-heading">
@@ -52,6 +56,7 @@
                 <p>Find something worth seeing on the big screen.</p>
             </div>
 
+            <div class="discover-tools">
             <input
                 id="film-search"
                 type="search"
@@ -59,6 +64,9 @@
                 aria-label="Search films"
             />
 
+                <button type="button" class="venue-toggle" aria-pressed="false" id="favourites-only">★ Favourite theatres</button>
+                <button type="button" class="venue-toggle" id="home-theatre" hidden></button>
+            </div>
             <p id="message" class="page-message" role="status"></p>
 
 			<details class="filters-disclosure">
@@ -68,6 +76,7 @@
 
 			<p id="discover-filter-message" role="status"></p>
 
+            <button type="button" id="find-theatres" class="secondary-button" hidden>Browse theatres</button>
             <div id="film-grid"></div>
         </section>
 
@@ -91,16 +100,19 @@
             </button>
 
             <p id="film-message" class="page-message" role="status"></p>
-
-
-
-			<details class="filters-disclosure">
-				<summary>Filter Showtimes</summary>
-				<div id="film-filters"></div>
-			</details>
-
-			<p id="film-filter-message" role="status"></p>
-            <div id="film-info"></div>
+            <div id="film-info">
+                <div id="film-overview"></div>
+                <section class="screenings-section" aria-labelledby="screenings-heading">
+                    <h2 id="screenings-heading">Screenings</h2>
+                    <details class="filters-disclosure">
+                        <summary>Filter Showtimes</summary>
+                        <div id="film-filters"></div>
+                    </details>
+                    <button type="button" id="all-showtimes" class="secondary-button" hidden>Show all theatres</button>
+                    <p id="film-filter-message" role="status"></p>
+                    <div id="film-showtimes"></div>
+                </section>
+            </div>
         </section>
 
         <!-- SCHEDULE -->
@@ -122,6 +134,7 @@
                 </div>
 
                 <button id="next-booking" class="secondary-button" type="button" hidden>Next booking</button>
+                <button id="export-calendar" class="secondary-button" type="button" title="Download all upcoming saved screenings as an .ics file" hidden>Export calendar</button>
                 <span id="schedule-status" class="schedule-status">
                     Saved
                 </span>

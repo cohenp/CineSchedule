@@ -39,7 +39,12 @@ test("discover, preserve draft, generate, save, buy and record attendance using 
 				genres: [],
 				synopsis: "A film",
 			},
-			theatre: { id: 1, name: "Rio", address: "Broadway", websiteURL: "https://example.com" },
+			theatre: {
+				id: id === 2 ? 2 : 1,
+				name: id === 2 ? "VIFF" : "Rio",
+				address: "Broadway",
+				websiteURL: "https://example.com",
+			},
 			ticketURL: "https://example.com/tickets",
 		});
 		await writeFile(
@@ -72,11 +77,36 @@ test("discover, preserve draft, generate, save, buy and record attendance using 
 		expect(document.querySelector(".film-card")).toBeNull();
 		click("#discover-filters .secondary-button");
 		await waitFor(() => expect(document.querySelector(".film-card")).not.toBeNull());
-		click(".film-card");
+		click("#favourites-only");
+		expect(element("#find-theatres").hidden).toBe(false);
+		click("#find-theatres");
+		const picker = requireElement<HTMLSelectElement>(document, "#theatre-picker");
+		picker.value = "2";
+		picker.dispatchEvent(new Event("change"));
+		click("#theatre-favourite");
+		await waitFor(() => expect(element("#theatre-favourite").getAttribute("aria-pressed")).toBe("true"));
+		click("#theatre-home");
+		await waitFor(() => expect(element("#theatre-home").getAttribute("aria-pressed")).toBe("true"));
+		click("#nav-discover");
+		expect(document.querySelectorAll("#film-grid .film-card")).toHaveLength(1);
+		expect(element("#film-grid .card-venue").textContent).toContain("VIFF");
+		click("#favourites-only");
+		expect(element(".film-card p").textContent).toBe("Feature 2");
+		click("#home-theatre");
+		click(".theatre-film");
+		expect(element("#film-info .venue-link").textContent).toBe("VIFF");
+		click("#back-to-discover");
+		expect(element("#theatres-page").hidden).toBe(false);
+		click("#nav-discover");
+		click("#film-grid .film-card:nth-child(2)");
 		click(".add-screening-button");
 		await waitFor(() => expect(element("#schedule-page").hidden).toBe(false));
 		click("#nav-discover");
+		click("#film-grid .film-card:nth-child(3)");
+		expect(element(".screening-error").textContent).toContain("Overlaps with Feature 1");
+		expect(document.querySelector(".add-screening-button")).toBeNull();
 		click("#nav-schedule");
+		expect(element("#export-calendar").hidden).toBe(true);
 		expect(element(".calendar-screening").textContent).toContain("Feature 1");
 		click("#open-generate-schedule");
 		click('#generate-films input[value="4"]');
@@ -91,6 +121,7 @@ test("discover, preserve draft, generate, save, buy and record attendance using 
 		expect(service.cinemaLog.getTrips()).toHaveLength(0);
 		click("#save-schedule");
 		await waitFor(() => expect(element("#schedule-message").textContent).toContain("saved successfully"));
+		expect(element("#export-calendar").hidden).toBe(false);
 		click(".calendar-screening");
 		click(".calendar-view");
 		expect(element("#selected-screening").hidden).toBe(true);
@@ -108,6 +139,9 @@ test("discover, preserve draft, generate, save, buy and record attendance using 
 		click(".history-note-actions button");
 		await waitFor(() => expect(element(".history-note-text").textContent).toBe("A favourite"));
 		const reopened = await startService(listing, legacy, log);
+		expect(reopened.cinemaLog.getTheatrePreferences()).toEqual({ favourites: [2], home: 2 });
+		click(".history-card .venue-link");
+		expect(requireElement<HTMLSelectElement>(document, "#theatre-picker").value).toBe("2");
 		expect(reopened.cinemaLog.getHistory()[0].getNotes()).toBe("A favourite");
 		expect(reopened.cinemaLog.getTrip(1)?.getStatus()).toBe("bought");
 	} finally {

@@ -24,6 +24,9 @@ export type TheatreData = {
 	websiteURL: string;
 };
 
+export type TheatrePreferences = { favourites: number[]; home?: number };
+export type TheatreAction = "favourite" | "unfavourite" | "home" | "clearHome";
+
 export type ScreeningDateData = {
 	year: number;
 	month: number;

@@ -78,3 +78,24 @@ test("month and day views, empty dates and jumping to a new booking", () => {
 	view.show(films, [], monday, [], new Date(2026, 11, 31));
 	expect(page.getAllByText(/^Film /)).toHaveLength(2);
 });
+
+test("short films retain a seven-day timeline with bounds including replacement slots", () => {
+	const calendar = document.createElement("div");
+	const view = new ScheduleCalander(calendar, vi.fn());
+	view.show([], [], monday);
+	expect(calendar.querySelectorAll(".calendar-week .calendar-day-track[data-date]")).toHaveLength(7);
+	const short = screening(4, 2026, 12, 30);
+	short.film.runtime = 15;
+	short.time = 900;
+	const early = screening(5, 2026, 12, 31);
+	early.time = 540;
+	view.show([short], [], monday, [], undefined, [early, second]);
+	const track = calendar.querySelector<HTMLElement>('[data-date="2026-12-30"]');
+	expect(track?.style.getPropertyValue("--hour-height")).toBe("84px");
+	expect(track?.style.getPropertyValue("--first-hour")).toBe("8");
+	expect(track?.style.getPropertyValue("--track-height")).toBe(17 * 84 + "px");
+	const card = track?.querySelector<HTMLElement>('[data-screening-id="4"]');
+	expect(card?.style.getPropertyValue("--film-height")).toBe("21px");
+	expect(card?.style.getPropertyValue("--film-top")).toBe("588px");
+	expect(calendar.querySelectorAll(".calendar-screening")).toHaveLength(1);
+});

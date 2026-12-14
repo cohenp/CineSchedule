@@ -7,6 +7,8 @@ import type {
 	GenerateScheduleRequest,
 	MonthlySummaryData,
 	ScreeningData,
+	TheatreAction,
+	TheatrePreferences,
 	TripData,
 } from "./apiTypes";
 
@@ -71,6 +73,37 @@ async function sendJson(
 }
 
 // --- endpoints ---------------------------------------
+function isTheatreId(id: unknown): id is number {
+	return typeof id === "number" && Number.isSafeInteger(id) && id >= 0;
+}
+
+function toTheatrePreferences(value: unknown): Result<TheatrePreferences, string> {
+	const { favourites, home } = fieldsOf(value) ?? {};
+	if (
+		!Array.isArray(favourites) ||
+		!favourites.every(isTheatreId) ||
+		new Set(favourites).size !== favourites.length ||
+		(home !== undefined && !isTheatreId(home))
+	) {
+		return { ok: false, error: "Invalid theatre preferences." };
+	}
+	return { ok: true, value: home === undefined ? { favourites } : { favourites, home } };
+}
+
+export async function getTheatrePreferences(fetchLike: FetchLike): Promise<Result<TheatrePreferences, string>> {
+	const response = await getJson(fetchLike, "theatre-preferences");
+	return response.ok ? toTheatrePreferences(response.value) : response;
+}
+
+export async function changeTheatre(
+	fetchLike: FetchLike,
+	id: number,
+	action: TheatreAction,
+): Promise<Result<TheatrePreferences, string>> {
+	const response = await sendJson(fetchLike, "theatre-preferences", "PUT", { id, action });
+	return response.ok ? toTheatrePreferences(response.value) : response;
+}
+
 export async function getScreenings(fetchLike: FetchLike): Promise<Result<ScreeningData[], string>> {
 	const body = await getJson(fetchLike, "screenings");
 	if (body.ok === false) {

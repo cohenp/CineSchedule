@@ -1,4 +1,4 @@
-import { CinemaLog } from "../model/cinemaLog";
+import { CinemaLog, type TheatrePreferences } from "../model/cinemaLog";
 import { InterestedFilms } from "../model/interestedFilms";
 import type { Schedule } from "../model/schedule";
 import { ScreeningCollection } from "../model/screeningCollection";
@@ -41,6 +41,7 @@ export function cinemaLogToJson(log: CinemaLog): unknown {
 		})),
 
 		interestedFilmIDs: log.getInterestedFilmIDs(),
+		theatrePreferences: log.getTheatrePreferences(),
 	};
 }
 
@@ -72,9 +73,11 @@ export function jsonToCinemaLog(json: unknown, collection: ScreeningCollection):
 	try {
 		const trips = restoreTrips(json.trips, schedule, collection);
 		const filmIDs = restoreFilmIDs(json.interestedFilmIDs, collection);
+		const preferences =
+			"theatrePreferences" in json ? restorePreferences(json.theatrePreferences, collection) : undefined;
 		return {
 			ok: true,
-			value: new CinemaLog(schedule, new TripCollection(trips), collection, new InterestedFilms(filmIDs)),
+			value: new CinemaLog(schedule, new TripCollection(trips), collection, new InterestedFilms(filmIDs), preferences),
 		};
 	} catch (e) {
 		return {
@@ -82,6 +85,22 @@ export function jsonToCinemaLog(json: unknown, collection: ScreeningCollection):
 			error: e instanceof Error ? e.message : String(e),
 		};
 	}
+}
+
+function restorePreferences(value: unknown, collection: ScreeningCollection): TheatrePreferences {
+	if (!value || typeof value !== "object" || !("favourites" in value) || !Array.isArray(value.favourites)) {
+		throw new Error("Invalid theatre preferences.");
+	}
+	const ids = new Set(collection.getScreenings().map((s) => s.getTheatre().getId()));
+	const valid = (id: unknown): id is number =>
+		typeof id === "number" && Number.isSafeInteger(id) && id >= 0 && ids.has(id);
+	const favourites: unknown[] = value.favourites;
+	if (!favourites.every(valid) || new Set(favourites).size !== favourites.length) {
+		throw new Error("Invalid favourite theatres.");
+	}
+	if (!("home" in value)) return { favourites };
+	if (!valid(value.home)) throw new Error("Invalid home theatre.");
+	return { favourites, home: value.home };
 }
 
 function restoreTrips(items: unknown[], schedule: Schedule, collection: ScreeningCollection): Trip[] {

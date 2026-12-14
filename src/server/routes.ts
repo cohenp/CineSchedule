@@ -22,6 +22,7 @@ import {
 	saveDraftSchedule,
 } from "./handlers";
 import type { AppService } from "./service";
+import { getTheatrePreferences, updateTheatrePreferences } from "./theatreHandlers";
 
 // Each edit copies the current log and awaits disk I/O. Serialize that whole
 // transaction so two simultaneous edits cannot overwrite one another.
@@ -47,6 +48,8 @@ function edit(handler: Handler<AppService>): Handler<AppService> {
  */
 export const routes: Route<AppService>[] = [
 	{ method: "GET", pattern: "/health", handler: getHealth },
+	{ method: "GET", pattern: "/theatre-preferences", handler: getTheatrePreferences },
+	{ method: "PUT", pattern: "/theatre-preferences", handler: edit(updateTheatrePreferences) },
 	{ method: "GET", pattern: "/films/:filmId/poster", handler: getPosterHandler },
 	{ method: "GET", pattern: "/screenings", handler: getScreenings },
 	{ method: "GET", pattern: "/screenings/filter", handler: filterScreenings },

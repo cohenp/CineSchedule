@@ -1,4 +1,4 @@
-﻿#schedule-calendar {
+#schedule-calendar {
     min-width: 0;
     container-type: inline-size;
 }
@@ -123,42 +123,67 @@
 .calendar-agenda .calendar-screening strong { font-size: 16px; }
 .calendar-agenda .calendar-screening span { font-size: 13px; margin: 0; }
 
+
+.calendar-week-scroll {
+    overflow-x: auto;
+    position: relative;
+    overscroll-behavior-x: contain;
+    scrollbar-color: var(--border-light) var(--surface);
+}
+
+.calendar-week-scroll:focus-visible {
+    outline: 2px solid var(--accent-light);
+    outline-offset: -2px;
+}
+
+.calendar-week-scroll .calendar-week {
+    overflow: clip;
+    min-width: 1088px;
+    grid-template-columns: 80px repeat(7, minmax(0, 1fr));
+}
+
+.calendar-week .calendar-time-axis {
+    position: sticky;
+    left: 0;
+    z-index: 5;
+}
+
+.calendar-week .calendar-time-label {
+    right: 6px;
+}
+
+.calendar-week .calendar-screening > * {
+    flex-shrink: 0;
+    max-width: 100%;
+}
+
+.calendar-week .calendar-short {
+    padding: 3px 5px;
+    gap: 2px;
+}
+
+.calendar-week .calendar-short > * {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.calendar-week .calendar-mini {
+    padding-block: 0;
+    border-block: none;
+    border-radius: 3px;
+    gap: 0;
+}
+
+.calendar-week .calendar-mini strong { order: -1; }
+
 @container (max-width: 1049px) {
-    .calendar-week {
-        display: block;
-        border: none;
-        background: transparent;
-    }
-    .calendar-week .calendar-time-axis, .calendar-week .calendar-day:has(.calendar-day-track:empty) {
-        display: none;
-    }
-    .calendar-week .calendar-day {
-        background: transparent;
-        border: none;
-    }
-    .calendar-week .calendar-heading {
-        justify-content: flex-start;
-        border: none;
-        border-radius: 8px;
-        font-size: 15px;
-    }
-    .calendar-week .calendar-day-track {
-        display: grid;
-        gap: 8px;
-        height: auto;
-        background: transparent;
-    }
-    .calendar-results .calendar-screening {
+    .calendar-agenda .calendar-screening {
         display: flex;
         align-items: flex-start;
-        position: static;
-        height: auto;
         gap: 6px;
-        padding: 14px;
         width: 100%;
     }
-    .calendar-results .calendar-screening strong { font-size: 16px; }
-    .calendar-results .calendar-screening span { font-size: 13px; }
 }
 
 @container (max-width: 360px) {

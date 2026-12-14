@@ -1,23 +1,8 @@
-﻿import type { Result } from "../result";
+import type { Result } from "../result";
+import { conflicts, endMinute, startMinute } from "../screeningTime";
 import type { Film } from "./film";
 import type { Screening, ScreeningDate } from "./screening";
 import type { ScreeningCollection } from "./screeningCollection";
-
-// Put local showtimes on one minute scale, even across month and year boundaries.
-function startMinute(screening: Screening): number {
-	const date = screening.getScreeningDate();
-	const midnight = new Date(0);
-	midnight.setUTCFullYear(date.getYear(), date.getMonth() - 1, date.getDay());
-	return midnight.getTime() / 60_000 + screening.getTime();
-}
-
-function endMinute(screening: Screening): number {
-	return startMinute(screening) + screening.getFilm().getRuntime();
-}
-
-function conflicts(a: Screening, b: Screening): boolean {
-	return startMinute(a) < endMinute(b) && startMinute(b) < endMinute(a);
-}
 
 /** An immutable, chronological set of non-overlapping screenings. */
 export class Schedule {

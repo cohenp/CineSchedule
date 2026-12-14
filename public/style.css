@@ -486,7 +486,7 @@ a:hover {
     letter-spacing: -0.5px;
 }
 
-.screenings-section > h3 {
+#film-showtimes > h3 {
     margin: 32px 0 14px;
 
     color: #e5e7eb;
@@ -1313,3 +1313,110 @@ img[src] + .poster-fallback { display: none; }
 .schedule-header { flex-wrap: wrap; gap: 12px; }
 #next-booking { margin-left: auto; color: var(--accent-light); }
 @media (max-width: 700px) { #next-booking { margin-left: 0; } }
+
+/* Theatre shortcuts and screening context */
+.discover-tools {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 18px;
+}
+.discover-tools #film-search { flex: 1 1 260px; }
+.venue-toggle {
+    color: var(--text-secondary);
+    background: var(--surface);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius);
+    font-size: 14px;
+    padding: 12px 16px;
+    font-weight: 600;
+    max-width: 100%;
+}
+.venue-toggle:hover { background: var(--surface-hover); }
+.venue-toggle[aria-pressed="true"] { color: #ffe5a1; border-color: #b08d4c; background: #3b301d; }
+#home-theatre, .card-venue.at-home { color: var(--accent-light); }
+button.venue-link {
+    padding: 0;
+    text-align: left;
+    font: inherit;
+    background: none;
+    border: none;
+    color: var(--accent-light);
+    text-decoration: underline;
+    text-decoration-color: #5075a3;
+    text-underline-offset: 3px;
+}
+button.venue-link:hover { color: white; }
+.screening-tile .venue-link { font-size: 14px; }
+.showtime-clock small { font-size: 12px; color: var(--text-muted); display: block; font-weight: 400; margin-top: 3px; }
+.card-showtime, .card-venue {
+    display: block;
+    font-size: 12px;
+    margin-top: 4px;
+    line-height: 1.4;
+    color: var(--text-secondary);
+}
+.card-venue { color: var(--text-muted); }
+.screening-tile .screening-error { color: #ffbd98; }
+.showtime-option:disabled { opacity: 0.75; background: var(--background); }
+#film-showtimes > h2:not(:first-child) { margin-top: 32px; }
+#all-showtimes { margin: 0 0 16px 8px; }
+@media(max-width: 825px) {
+    .site-header { flex-direction: column; align-items: flex-start; gap: 16px; }
+    .main-nav { width: 100%; }
+}
+@media(max-width: 540px) {
+    .main-nav { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 2px; }
+    .nav-button { padding: 11px 0; font-size: clamp(10px, 2.85vw, 13px); }
+    .discover-tools #film-search { max-width: none; }
+    .venue-toggle { padding: 10px; font-size: 13px; }
+    #all-showtimes { margin-left: 0; }
+}
+
+/* Dragging is confined to editable blocks. Blank grid space still scrolls normally. */
+.calendar-week [data-movable="true"] { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.calendar-week .week-origin { opacity: .36; cursor: grabbing; }
+.week-target {
+    position: absolute;
+    z-index: 4;
+    overflow: hidden;
+    border: 2px dashed #55d9b8;
+    background: #123f3bf5;
+    border-radius: 7px;
+    color: #c3fff1;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.5;
+    padding: 6px;
+    overflow-wrap: anywhere;
+    cursor: grabbing;
+}
+.week-target-active {
+    border-style: solid;
+    border-color: #ccfff2;
+    background: #146956;
+    box-shadow: 0 0 0 2px #53e5be;
+}
+.week-ghost {
+    position: fixed;
+    z-index: 100;
+    pointer-events: none;
+    max-width: min(285px, 88vw);
+    color: #f4ffff;
+    background: #112637;
+    border: 1px solid #7ddbc9;
+    border-radius: 9px;
+    padding: 10px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: 0 7px 22px #0007;
+}
+#schedule-calendar:has(.week-origin) * { cursor: grabbing; user-select: none; }
+#schedule-calendar:has([data-movable]) .calendar-count::after {
+    content: "Drag a film to see other showtimes this week, or select it to switch.";
+    display: inline-block;
+    color: var(--text-muted);
+    font-size: 13px;
+    margin-inline-start: 12px;
+}
