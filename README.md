@@ -1,43 +1,37 @@
 # CineSchedule
 
-**Choose the films you want to see. Find a set of Vancouver showtimes that fit together.**
+CineSchedule is a film discovery and cinema planning app for Vancouver. I built it because keeping up with screenings at independent theatres around the city meant checking several different websites, often just to find out what was playing on a particular evening.
 
-I built CineSchedule because planning a double feature in Vancouver meant comparing multiple theatre websites and calculating end times by hand. The app brings screenings into one calendar, checks for conflicts, and finds alternatives around tickets you already have.
+The app brings those listings together in one place. You can browse upcoming films, save ones you're interested in, plan cinema visits on a calendar, and keep a record of the screenings you've attended.
 
-**TypeScript** · **Node.js** · **REST API** · **Vitest** · **94 automated tests**
+Built with TypeScript, Node.js and a REST API, with 94 automated tests using Vitest.
 
-[Scheduling algorithm](src/model/schedule.ts) · [Interactive calendar](src/ui/ScheduleCalander.ts) · [API reference](API.md) · [Dashboard integration test](test/dashboard.test.ts)
+## Features
 
-## A double feature in practice
+- **Discover:** Browse upcoming screenings across Vancouver and filter by film, theatre, date, time, format, runtime and ticket price. View film details and alternative showtimes.
+- **Watchlist:** Save films you're interested in without committing to a particular screening.
+- **Calendar:** Plan screenings using day, week, month or custom date views. Add, remove or switch showtimes without creating overlapping bookings.
+- **Ticket tracking:** Distinguish planned screenings from those you've already bought tickets for. Purchased tickets are preserved when clearing a draft schedule.
+- **Schedule generation:** Select films and a date range to find a compatible set of screenings around existing bookings. Review and edit the proposed schedule before saving.
+- **Cinema diary:** Confirm attendance, leave notes and revisit past cinema trips.
+- **Statistics:** See monthly cinema visits, spending, theatre breakdowns and the days you most frequently go to the cinema.
 
-Suppose you've picked the 2 pm screening of *Paris, Texas* at VIFF Centre. You also want to see *The Thin Red Line*. These are the options in the sample catalogue for January 1, 2027.
+## Design and implementation
 
-| Film | Theatre | Vancouver time | Decision |
-| --- | --- | --- | --- |
-| The Thin Red Line | VIFF Centre | 1:00–3:50 pm | Overlaps by 110 minutes |
-| **Paris, Texas** | **VIFF Centre** | **2:00–4:25 pm** | **Keep existing booking** |
-| **The Thin Red Line** | **Cineplex Cinemas International Village** | **6:00–8:50 pm** | **Add to draft** |
+The application separates the domain model, HTTP API, persistence and browser interface.
 
-The two screenings cost **$41.00** together and leave **95 minutes** between films. The planner checks runtimes. You decide whether the gap is enough for travel.
+- The domain model represents films, theatres, screenings and personal schedules. Filtering and scheduling rules live here rather than in the UI.
+- The REST API handles requests, validates changes and connects the frontend to the model.
+- The browser interface manages discovery, the interactive calendar, watchlists and visit history. Schedule edits remain in a draft until explicitly saved.
+- Personal data is stored locally in JSON. The server queues edits and writes changes to a temporary file before replacing the saved log, preserving the previous state if a write fails.
 
-## Explore the app
+The automatic scheduler uses backtracking to find compatible showtimes. It considers films with fewer available options first and uses an earliest-finish upper bound to prune branches that cannot fit enough screenings. Manual scheduling and automatic generation share the same overlap rules, including screenings that cross midnight and screenings that begin exactly when another ends. The search remains exponential in the worst case.
 
-- **Discover** films by title, theatre, date, weekday, time, format, runtime, and ticket price. Save interesting films to a watchlist.
-- **Build a schedule** manually or generate one from a list of films. Preview the changes and switch showtimes before saving.
-- **Plan across days** using a day, week, month, or custom date range. Purchased tickets stay in the schedule when you clear a draft.
-- **Track visits** by confirming attendance after a film ends. Add a note and compare monthly spending, theatres, and favourite days of the week.
-
-## How the scheduler works
-
-The [schedule model](src/model/schedule.ts) first eliminates showtimes that conflict with existing bookings. It tries the film with the fewest options first, then removes incompatible screenings for the remaining films. If a choice leads to a dead end, the search backtracks.
-
-An earliest-finish calculation gives an upper bound on how many screenings can fit. When even that bound falls short, the search skips the branch. The worst case remains exponential. The same overlap check handles manual edits, screenings that cross midnight, and films that start exactly when another ends.
-
-The [browser planner](src/ui/planner.ts) keeps draft changes separate from saved bookings. The [server](src/server/routes.ts) queues edits and [writes each change to a temporary file](src/server/persistence.ts) before replacing the saved log. A failed write leaves the previous schedule intact.
+Relevant code: [schedule model](src/model/schedule.ts), [calendar](src/ui/ScheduleCalander.ts), [planner](src/ui/planner.ts), [API routes](src/server/routes.ts), [persistence](src/server/persistence.ts).
 
 ## Run locally
 
-Use Node.js 24 and pnpm 10.
+Requires Node.js 24 and pnpm 10.
 
 ```sh
 git clone https://github.com/cohenp/CineSchedule.git
@@ -46,13 +40,15 @@ pnpm install --frozen-lockfile
 pnpm start
 ```
 
-Open [localhost:3000](http://localhost:3000). Go to **Schedule → Generate Schedule**, choose a date range and two films, then review the proposal. Choose **Apply to Draft** followed by **Save Changes** to keep it.
+Open [localhost:3000](http://localhost:3000).
 
-The [sample catalogue](data/screenings.json) contains **387 screenings of 60 films at 8 venues** from November 4, 2026 through February 8, 2027. These are demo listings with placeholder ticket links. Discover only shows upcoming screenings, so the catalogue needs fresh dates after the last showing.
+The included sample catalogue contains 387 screenings of 60 films across 8 Vancouver venues, dated November 4, 2026 to February 8, 2027. These are demo listings, not live theatre schedules, and ticket links are placeholders. Since Discover only displays upcoming screenings, the catalogue will need updated dates once the sample screenings have passed.
 
-This is a local, single-user app. The server stores bookings, notes, and watchlist entries in `data/cinemaLog.json`, which Git ignores. Poster lookup is optional. See the [development guide](DEV.md) for configuration.
+Poster lookup is optional and can be enabled by setting `TMDB_TOKEN` in a local `.env` file. The rest of the app works without it.
 
-## Verify the project
+This is a local, single-user application. Bookings, watchlist entries and visit history are saved in `data/cinemaLog.json`, which is excluded from Git.
+
+## Testing
 
 ```sh
 pnpm build
@@ -60,4 +56,15 @@ pnpm lint
 pnpm test
 ```
 
-The [test suite](test) covers the scheduler, filtering, calendar navigation, trip history, and recovery from invalid saves. A [dashboard integration test](test/dashboard.test.ts) exercises the browser UI and the real API handlers together, then reopens a temporary log to verify that the visit and notes survived.
+The test suite covers filtering, scheduling, calendar navigation, visit history, validation and persistence. A [dashboard integration test](test/dashboard.test.ts) exercises the browser interface with the actual API handlers and verifies that visit data and notes survive reopening the saved log.
+
+## Limitations and future work
+
+The current catalogue is static, and the app does not purchase tickets or account for travel time between theatres. Live theatre listings would make it more useful for everyday planning. Supporting multiple users would also require moving beyond the current single-user JSON persistence model.
+
+## Documentation
+
+- [API reference](API.md)
+- [Development guide](DEV.md)
+- [Sample screening catalogue](data/screenings.json)
+- [Tests](test/)
